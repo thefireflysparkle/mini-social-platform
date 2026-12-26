@@ -1,0 +1,15 @@
+[pass] same user_id always routes to the same shard
+[pass] 400 users got 400 unique ids from the shared counter
+
+users per shard (400 users, fair share 100)
+  shard-0   115  28.8%
+  shard-1    83  20.8%
+  shard-2    98  24.5%
+  shard-3   104  26.0%
+[pass] every user stored exactly once, no shard starved
+[pass] each user's row is on its routed shard and no other
+
+[pass] feed for 58 users matched the single-database answer exactly
+       58 of those feeds had to read from more than one shard
+
+all shard router tests passed

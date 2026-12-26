@@ -1,0 +1,19 @@
+# build output
+*.o
+explain
+server
+queries
+test_consistent_hash
+test_shard_router
+data/
+test_shard_data/
+bin/
+
+# the database is generated, not committed
+*.db
+*.db-wal
+*.db-shm
+
+.vscode/
+.idea/
+.DS_Store
