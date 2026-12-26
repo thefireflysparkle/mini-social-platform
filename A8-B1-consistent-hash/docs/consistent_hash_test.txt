@@ -1,0 +1,19 @@
+[pass] basic add / remove / lookup
+
+key spread across 4 shards (100000 keys, 150 vnodes each)
+  shard-1   23721  23.7%
+  shard-2   23374  23.4%
+  shard-3   24622  24.6%
+  shard-4   28283  28.3%
+[pass] every shard within 20-30% (fair share 25%)
+
+adding shard-5 to a 4 shard ring (100000 keys)
+  consistent hashing moved   18543 keys  18.5%
+  ideal (1/5 of keys)        20000 keys  20.0%
+  hash % N would move        80249 keys  80.2%
+  keys that moved somewhere other than shard-5: 0
+[pass] only ~1/5 of keys moved, all of them to shard-5
+
+[pass] removing shard-3 only moved shard-3's own keys
+
+all consistent hashing tests passed
