@@ -8,6 +8,9 @@ Social feed service built up across a system design assignment series.
 - [x] Assignment 7 B2: storage moved from flat files to SQLite, endpoints unchanged
 - [x] Assignment 7 B3: indexes, with the feed query plan before and after
 - [x] Assignment 7 B4: three optimized queries, see docs/08-queries.md
+- [x] Assignment 8 B1: consistent hashing with virtual nodes, plus tests
+- [x] Assignment 8 B2: ShardRouter, server now stores users across 4 shard files
+- [x] Assignment 8 B3: sharding key for posts, see docs/09-sharding-decisions.md
 
 ## Running it
 
@@ -103,3 +106,55 @@ returns each author's posts already in time order, but merging 50 authors into
 one global ordering still needs a sort. At 50 followees that costs nothing. It
 would matter at 5000, and the fix for that is not an index, it is building the
 feed on write instead of on read.
+
+## Consistent hashing (Assignment 8 B1)
+
+`src/consistent_hash.hpp` is a hash ring with virtual nodes: `addNode(id)`,
+`removeNode(id)`, `getNode(key)`. Each real node gets 150 points on the ring so
+keys spread evenly. Lookup is a `lower_bound` on a sorted `std::map`, O(log V).
+
+```bash
+make test
+```
+
+The test adds a 5th shard to a 4 shard ring with 100000 keys. Consistent
+hashing moved 18.5% of keys, close to the ideal 20%, and every one of them moved
+to the new shard. Doing `hash % N` instead would have moved 80.2%. Full output
+in `docs/consistent_hash_test.txt`.
+
+## Sharding users (Assignment 8 B2)
+
+`make run` now starts the server on 4 shard files in `data/`:
+`shard-0.db` to `shard-3.db`, plus `ids.db`. `src/shard_router.hpp` picks the
+shard for a `user_id` using the consistent hash ring from B1. Every read and
+write in the server goes through `src/sharded_repository.hpp`, which asks the
+router first. Request and response shapes are unchanged.
+
+Each row lives on the shard of the user who owns it: their profile, their posts,
+who they follow, and what they liked. Three things changed because of that.
+
+IDs come from one shared counter in `ids.db`. If each shard counted on its own,
+two users on two shards would both get id 1.
+
+Some foreign keys are gone (`migrations_shard/001_init.sql`). A foreign key can
+only point at a row in the same file, and `follows.followee_id` usually points at
+another shard. The server checks those rows exist before writing instead.
+
+The feed is now scatter-gather. Read my follow list from my shard, group the
+people I follow by their shard, ask each of those shards for its newest posts,
+and merge. Each shard returns up to 20, not 20 divided by the shard count,
+because the 20 newest overall could all be on one shard.
+
+Lookups by anything other than `user_id` have to ask every shard. Checking a
+handle is free, and finding a post by `post_id`, both do that.
+
+```bash
+make test
+```
+
+The test makes 400 users on 4 shards, checks each one is stored only on the
+shard the router names, and checks the sharded feed returns exactly the same 20
+posts a single database would. Full output in `docs/shard_router_test.txt`.
+
+`migrations/` and the Assignment 7 tools (`explain`, `queries`) still use the
+single database, because those plans and timings were measured on it.
