@@ -6,13 +6,14 @@
 // Plus a few small ones I needed to seed data over HTTP so I could test the
 // endpoints without a separate script.
 //
-// The point of this part of the assignment is that the request and response
-// shapes did not change. Only what sits behind them did: the flat file is
-// gone and every call now goes through Repository into SQLite.
+// The request and response shapes have not changed since the flat file
+// version. In Assignment 7 the storage moved to SQLite. In Assignment 8 it
+// moved again, to several shard files, and every call now goes through
+// ShardedRepository and the ShardRouter.
 
 #include "db.hpp"
 #include "migrate.hpp"
-#include "repository.hpp"
+#include "sharded_repository.hpp"
 #include "http.hpp"
 #include "json.hpp"
 
@@ -40,14 +41,17 @@ static std::string posts_to_json(long long user_id,
 }
 
 int main(int argc, char** argv) {
-    std::string db_path = argc > 1 ? argv[1] : "social.db";
-    std::string mig_dir = argc > 2 ? argv[2] : "migrations";
+    // Since Assignment 8 B2 the server stores users across several shard
+    // files instead of one database. Every read and write goes through the
+    // ShardRouter, which picks the shard from the user_id.
+    std::string data_dir = argc > 1 ? argv[1] : "data";
+    int shard_count = argc > 2 ? std::atoi(argv[2]) : 4;
     int port = argc > 3 ? std::atoi(argv[3]) : 3000;
 
     try {
-        Db db(db_path);
-        run_migrations(db, mig_dir);      // safe to run every boot
-        Repository repo(db);
+        ShardRouter router(data_dir, shard_count);   // runs migrations on every shard
+        ShardedRepository repo(router);
+        std::cout << "using " << shard_count << " shards in " << data_dir << "/" << std::endl;
 
         HttpServer server;
 
