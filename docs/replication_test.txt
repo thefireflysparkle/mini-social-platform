@@ -1,0 +1,21 @@
+right after writing user 1
+  leader has it:   yes
+  follower has it: no
+[pass] follower is behind straight after the write
+
+follower caught up after about 1005 ms (lag is set to 1000 ms)
+[pass] the write showed up on the follower after roughly one second
+
+insert then two renames of user 2
+  follower straight away: (missing)
+  leader after 1.3 s:     jai_final
+  follower after 1.3 s:   jai_final
+[pass] follower applied the writes in order and ended up equal to the leader
+
+user 3 writes, then reads straight away
+  user 3's own read:  leader, sees the row: yes
+  another user's read: follower, sees the row: no
+  user 3 again after 1.2 s: follower, sees the row: yes
+[pass] the writer always sees their own write, everyone else reads the follower
+
+all replication tests passed

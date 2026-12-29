@@ -3,6 +3,12 @@
 explain
 server
 queries
+test_consistent_hash
+test_shard_router
+test_replication
+test_repl_data/
+data/
+test_shard_data/
 bin/
 
 # the database is generated, not committed

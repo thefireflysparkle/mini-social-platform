@@ -11,6 +11,7 @@ Social feed service built up across a system design assignment series.
 - [x] Assignment 8 B1: consistent hashing with virtual nodes, plus tests
 - [x] Assignment 8 B2: ShardRouter, server now stores users across 4 shard files
 - [x] Assignment 8 B3: sharding key for posts, see docs/09-sharding-decisions.md
+- [x] Assignment 8 B4: simulated leader-follower replication with a 1 second lag
 
 ## Running it
 
@@ -158,3 +159,23 @@ posts a single database would. Full output in `docs/shard_router_test.txt`.
 
 `migrations/` and the Assignment 7 tools (`explain`, `queries`) still use the
 single database, because those plans and timings were measured on it.
+
+## Leader-follower replication (Assignment 8 B4)
+
+`src/replication.hpp` simulates asynchronous replication with two SQLite files.
+Every write runs on the leader straight away and goes into a replication log. A
+background thread copies each log entry to the follower once it is one second
+old, in the order the writes happened.
+
+`tests/test_replication.cpp` shows the lag:
+
+- straight after a write the leader has the row and the follower does not
+- the follower picks it up after about 1005 ms
+- an insert followed by two renames arrives in order, so the follower ends up
+  identical to the leader
+- read-your-own-writes: for one second after a user writes, that user's reads go
+  to the leader so they always see their own change, while everyone else keeps
+  reading the follower
+
+Full output in `docs/replication_test.txt`. This is a standalone module; the
+server still reads and writes the shards directly.
